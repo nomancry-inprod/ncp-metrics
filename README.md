@@ -19,7 +19,7 @@ Lightweight Telemetry, Metrics, Logs & Tamper-Evident Audit Collector in pure **
 | Compile-time Ingest Safety | `linear struct IngestBatchLease`: guarantees every batch is committed or aborted |
 | Pure Parser & Alerting (`uses []`) | Zero-dependency Prometheus text exposition parser + threshold alert evaluator |
 | Tamper-Evident Audit | BLAKE2b-256 Merkle-chained WAL (`wal.pulse`) with `verify` |
-| Conduit Alert Relay | Formats threshold alert payloads for `nomancry-inprod/conduit` queues |
+| Alert Relay | Formats threshold alert payloads for `nomancry-inprod/ncp-broker` queues |
 
 ## Quickstart
 
