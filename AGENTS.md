@@ -5,7 +5,7 @@
 ## Repository layout
 
 - `nc.toml`: package manifest (`version = "0.2.0"`, `entry = "src/main.nc"`) and capability policy.
-- `src/main.nc`: CLI entry point and 2 unit tests.
+- `src/main.nc`: CLI entry point and 3 unit tests.
 - `src/types.nc`: `linear struct IngestBatchLease`, `PulseStats`, `VerifyResult`, `PulseCollector`.
 - `src/merkle.nc`: BLAKE2b-256 frame hashing (`PULSE1|...`) and WAL codec.
 - `src/prom_parser.nc`: pure (`uses []`) Prometheus line parser, threshold evaluation, and alert envelope formatting.

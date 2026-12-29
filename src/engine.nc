@@ -149,30 +149,41 @@ pub fn pulse_add_alert_rule(c_in: PulseCollector, rule: str, metric: str, op: st
     return c
 }
 
-pub fn pulse_eval_alerts_json(c_in: PulseCollector) -> str {
+pub struct AlertEvalResult {
+    col: PulseCollector,
+    body_json: str,
+}
+
+pub fn pulse_eval_alerts(c_in: PulseCollector) -> AlertEvalResult {
+    let mut c: PulseCollector = c_in
     let mut out: str = "["
     let mut first: bool = true
-    let total: i64 = str_len(c_in.alert_names_nl)
+    let total: i64 = str_len(c.alert_names_nl)
     let mut pos: i64 = 0
     while pos < total {
-        let nl: i64 = find_char(c_in.alert_names_nl, "\n", pos)
+        let nl: i64 = find_char(c.alert_names_nl, "\n", pos)
         let mut end: i64 = total
         if nl >= 0 { end = nl }
-        let rule: str = str_slice(c_in.alert_names_nl, pos, end)
-        let metric: str = c_in.alert_metric.get(rule).unwrap_or("")
-        let op: str = c_in.alert_op.get(rule).unwrap_or(">")
-        let thr: i64 = c_in.alert_threshold.get(rule).unwrap_or(0)
-        if !c_in.latest_metrics.get(metric).is_none() {
-            let val: i64 = c_in.latest_metrics.get(metric).unwrap_or(0)
+        let rule: str = str_slice(c.alert_names_nl, pos, end)
+        let metric: str = c.alert_metric.get(rule).unwrap_or("")
+        let op: str = c.alert_op.get(rule).unwrap_or(">")
+        let thr: i64 = c.alert_threshold.get(rule).unwrap_or(0)
+        if !c.latest_metrics.get(metric).is_none() {
+            let val: i64 = c.latest_metrics.get(metric).unwrap_or(0)
             if eval_threshold(val, op, thr) {
                 if !first { out = str_concat(out, ",") }
                 out = str_concat(out, conduit_alert_envelope(rule, metric, val, thr))
+                c.alerts_fired = c.alerts_fired + 1
                 first = false
             }
         }
         if nl < 0 { pos = total } else { pos = nl + 1 }
     }
-    return str_concat(out, "]")
+    return AlertEvalResult { col: c, body_json: str_concat(out, "]") }
+}
+
+pub fn pulse_eval_alerts_json(c_in: PulseCollector) -> str {
+    return pulse_eval_alerts(c_in).body_json
 }
 
 pub fn pulse_stats(c: PulseCollector) -> PulseStats {
@@ -203,5 +214,7 @@ pub fn pulse_metrics_prom(c: PulseCollector) -> str {
     out = str_concat(out, i64_to_str(c.logs_ingested))
     out = str_concat(out, "\n# TYPE pulse_audits_ingested_total counter\npulse_audits_ingested_total ")
     out = str_concat(out, i64_to_str(c.audits_ingested))
+    out = str_concat(out, "\n# TYPE pulse_alerts_fired_total counter\npulse_alerts_fired_total ")
+    out = str_concat(out, i64_to_str(c.alerts_fired))
     return str_concat(out, "\n")
 }
