@@ -106,7 +106,8 @@ pub fn pulse_http_dispatch(c_in: PulseCollector, raw_req: str, auth_token: str) 
         }
     }
     if str_eq(path, "/alerts") {
-        return HttpDispatchResult { col: c_in, response: http_resp(200, "application/json", pulse_eval_alerts_json(c_in)) }
+        let ev: AlertEvalResult = pulse_eval_alerts(c_in)
+        return HttpDispatchResult { col: ev.col, response: http_resp(200, "application/json", ev.body_json) }
     }
     if str_eq(path, "/reflex/analyze") && str_eq(method, "POST") {
         return HttpDispatchResult { col: c_in, response: http_resp(200, "application/json", pulse_reflex_analyze_json(body)) }

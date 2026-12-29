@@ -59,7 +59,8 @@ pub fn pulse_exec_pql(c_in: PulseCollector, query: str) -> PqlResult
             return PqlResult { col: nc, ok: true, status: 200, body_json: str_concat("{\"ok\":true,\"rule\":", str_concat(json_quote(rule), "}")) }
         }
         if str_eq(sub, "EVAL") {
-            return PqlResult { col: c_in, ok: true, status: 200, body_json: pulse_eval_alerts_json(c_in) }
+            let ev: AlertEvalResult = pulse_eval_alerts(c_in)
+            return PqlResult { col: ev.col, ok: true, status: 200, body_json: ev.body_json }
         }
     }
     if str_eq(op, "LOG") {
