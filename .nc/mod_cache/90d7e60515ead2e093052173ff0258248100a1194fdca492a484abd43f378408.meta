@@ -1,7 +1,0 @@
-module=server
-source_hash=90d7e60515ead2e093052173ff0258248100a1194fdca492a484abd43f378408
-pub_fns=7
-pub_structs=1
-pub_enums=0
-capabilities=Clock,FS.Read,FS.Write,IO,Net.Listen
-timestamp=1798505310
