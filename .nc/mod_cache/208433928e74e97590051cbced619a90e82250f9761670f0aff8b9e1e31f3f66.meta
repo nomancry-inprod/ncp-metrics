@@ -1,0 +1,7 @@
+module=pql
+source_hash=208433928e74e97590051cbced619a90e82250f9761670f0aff8b9e1e31f3f66
+pub_fns=2
+pub_structs=1
+pub_enums=0
+capabilities=Clock,FS.Read,FS.Write
+timestamp=1798504168

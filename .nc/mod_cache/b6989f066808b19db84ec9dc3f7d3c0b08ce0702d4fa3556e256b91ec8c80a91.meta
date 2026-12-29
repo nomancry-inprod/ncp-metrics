@@ -1,0 +1,7 @@
+module=engine
+source_hash=b6989f066808b19db84ec9dc3f7d3c0b08ce0702d4fa3556e256b91ec8c80a91
+pub_fns=13
+pub_structs=0
+pub_enums=0
+capabilities=Clock,FS.Read,FS.Write
+timestamp=1798504168

@@ -4,6 +4,7 @@ import types
 import merkle
 import prom_parser
 import engine
+import nc_reflex
 import pql
 
 pub struct HttpDispatchResult {
@@ -107,11 +108,51 @@ pub fn pulse_http_dispatch(c_in: PulseCollector, raw_req: str, auth_token: str) 
     if str_eq(path, "/alerts") {
         return HttpDispatchResult { col: c_in, response: http_resp(200, "application/json", pulse_eval_alerts_json(c_in)) }
     }
+    if str_eq(path, "/reflex/analyze") && str_eq(method, "POST") {
+        return HttpDispatchResult { col: c_in, response: http_resp(200, "application/json", pulse_reflex_analyze_json(body)) }
+    }
     if str_eq(path, "/verify") {
         let vr: VerifyResult = pulse_verify_on_disk(c_in)
         return HttpDispatchResult { col: c_in, response: http_resp(200, "application/json", str_concat("{\"ok\":", str_concat(json_encode_bool(vr.ok), str_concat(",\"frames\":", str_concat(i64_to_str(vr.checked_frames), "}"))))) }
     }
     return HttpDispatchResult { col: c_in, response: http_resp(404, "application/json", "{\"ok\":false,\"error\":\"route not found\"}") }
+}
+
+
+pub fn pulse_reflex_analyze_json(body: str) -> str {
+    let lines: vec[str] = str_split(str_trim(body), "\n")
+    let mut w: WelfordState = welford_new()
+    let mut ew: EwmaState = ewma_new(0.4)
+    let mut cu: CusumState = cusum_new(0.0, 0.5, 5.0)
+    let mut last_val: f64 = 0.0
+    let mut seen: i64 = 0
+    let mut i: i64 = 0
+    while i < lines.len() {
+        let tok: str = str_trim(lines[i])
+        if str_len(tok) > 0 {
+            let v: f64 = i64_to_f64(parse_i64(tok))
+            if seen == 0 {
+                cu = cusum_new(v, 1.0, 8.0)
+            }
+            if i + 1 < lines.len() {
+                w = welford_update(w, v)
+            }
+            ew = ewma_update(ew, v)
+            cu = cusum_update(cu, v)
+            last_val = v
+            seen = seen + 1
+        }
+        i = i + 1
+    }
+    let z: f64 = welford_z_score(w, last_val)
+    let is_anom: bool = math_abs_f64(z) >= 3.0 || cusum_is_alarm(cu)
+    let s1: str = str_concat("{\"ok\":true,\"count\":", i64_to_str(seen))
+    let s2: str = str_concat(s1, str_concat(",\"mean\":", f64_to_str(welford_mean(w))))
+    let s3: str = str_concat(s2, str_concat(",\"std\":", f64_to_str(welford_std(w))))
+    let s4: str = str_concat(s3, str_concat(",\"z_score\":", f64_to_str(z)))
+    let s5: str = str_concat(s4, str_concat(",\"ewma\":", f64_to_str(ew.value)))
+    let s6: str = str_concat(s5, str_concat(",\"cusum_alarm\":", json_encode_bool(cusum_is_alarm(cu))))
+    return str_concat(s6, str_concat(",\"anomaly\":", str_concat(json_encode_bool(is_anom), "}")))
 }
 
 pub fn pulse_serve(c_in: PulseCollector, host: str, port: i64, max_reqs: i64, timeout_ms: i64, auth_token: str) -> res[i64, str]

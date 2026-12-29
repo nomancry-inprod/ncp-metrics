@@ -80,3 +80,15 @@ pub fn test_pulse_pql_and_http_logs_audit() uses [FS.Read, FS.Write, Clock] {
     assert(c.logs_ingested == 1)
     assert(pulse_verify_on_disk(c).ok)
 }
+
+pub fn test_pulse_nc_reflex_anomaly_and_drift() uses [FS.Read, FS.Write, Clock] {
+    let dir: str = str_concat("/tmp/pulse_reflex_", i64_to_str(clock_now_ns()))
+    let c: PulseCollector = pulse_open(dir).unwrap_or(pulse_empty(dir))
+    let r_ok: HttpDispatchResult = pulse_http_dispatch(c, "POST /reflex/analyze HTTP/1.1\r\nAuthorization: Bearer ptok\r\n\r\n10\n11\n10\n11\n10\n", "ptok")
+    assert(str_contains(r_ok.response, "200 OK"))
+    assert(str_contains(r_ok.response, "\"anomaly\":false"))
+    let r_spike: HttpDispatchResult = pulse_http_dispatch(c, "POST /reflex/analyze HTTP/1.1\r\nAuthorization: Bearer ptok\r\n\r\n10\n12\n11\n9\n40\n", "ptok")
+    assert(str_contains(r_spike.response, "200 OK"))
+    assert(str_contains(r_spike.response, "\"anomaly\":true"))
+    assert(str_contains(r_spike.response, "\"cusum_alarm\":true"))
+}
