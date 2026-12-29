@@ -14,3 +14,6 @@
 /data/
 .DS_Store
 src/.nc/
+
+.isurus-cache/
+.nc/
