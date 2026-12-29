@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/brand/logo-y2k.png" width="280" alt="ncp-metrics logo">
+</p>
+
 # nomancry-inprod/ncp-metrics
 
 Lightweight Telemetry, Metrics, Logs & Tamper-Evident Audit Collector in pure **NC (`.nc`)**. Default port `:7436`.
