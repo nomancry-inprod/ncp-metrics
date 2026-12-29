@@ -1,5 +1,5 @@
 [package]
-name = "pulse"
+name = "ncp-metrics"
 version = "0.2.0"
 entry = "src/main.nc"
 

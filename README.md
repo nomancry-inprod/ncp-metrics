@@ -1,4 +1,4 @@
-# nomancry-inprod/pulse
+# nomancry-inprod/ncp-metrics
 
 Lightweight Telemetry, Metrics, Logs & Tamper-Evident Audit Collector in pure **NC (`.nc`)**. Default port `:7436`.
 
