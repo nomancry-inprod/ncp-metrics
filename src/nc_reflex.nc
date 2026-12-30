@@ -321,7 +321,7 @@ pub fn backoff_full_jitter_ms(attempt: i64, base_ms: i64, cap_ms: i64, rand_01: 
 }
 
 // ---------------------------------------------------------------------
-// 5. Probabilistic Hashing & Sketches (for aegis & strata)
+// 5. Probabilistic Hashing & Sketches (for aegis & ncp-db)
 //    Deterministic BLAKE2b-seeded bucket hashes serialized cleanly in
 //    immutable counter/bit strings for pure NC compatibility.
 // ---------------------------------------------------------------------

@@ -57,7 +57,7 @@ pub fn test_pulse_linear_batch_prom_and_alerts() uses [FS.Read, FS.Write, Clock]
     let dir: str = str_concat("/tmp/pulse2_t1_", i64_to_str(clock_now_ns()))
     let mut c: PulseCollector = pulse_open(dir).unwrap_or(pulse_empty(dir))
     let lease: IngestBatchLease = pulse_batch_begin("b1")
-    c = pulse_batch_commit(c, lease, "# TYPE err_rate counter\nerr_rate{svc=\"strata\"} 42\n").unwrap_or(c)
+    c = pulse_batch_commit(c, lease, "# TYPE err_rate counter\nerr_rate{svc=\"ncp-db\"} 42\n").unwrap_or(c)
     c = pulse_add_alert_rule(c, "high_err", "err_rate", ">", 10)
     assert(str_contains(pulse_eval_alerts_json(c), "high_err"))
     let lease2: IngestBatchLease = pulse_batch_begin("b2")
