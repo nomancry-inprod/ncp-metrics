@@ -184,3 +184,42 @@ pub fn test_pulse_validated_port_boundaries() {
         Err(msg) => assert(!str_contains(msg, "secret-bad-port-sentinel")),
     }
 }
+
+pub fn test_pulse_wal_delimiter_guard_and_case_insensitive_auth()
+    uses [FS.Read, FS.Write, Clock]
+{
+    let dir: str = str_concat("/tmp/pulse_guard_", i64_to_str(clock_now_ns()))
+    let mut c: PulseCollector = pulse_open(dir).unwrap_or(pulse_empty(dir))
+
+    // Negative: pipe and newline in log/audit payloads must be rejected without corrupting WAL
+    let b1: HttpDispatchResult = pulse_http_dispatch(c, "POST /ingest/logs HTTP/1.1\r\nAuthorization: Bearer ptok\r\n\r\nbad|pipe", "ptok")
+    assert(str_contains(b1.response, "400 Bad Request"))
+    let b2: HttpDispatchResult = pulse_http_dispatch(c, "POST /ingest/logs HTTP/1.1\r\nAuthorization: Bearer ptok\r\n\r\nbad\nline", "ptok")
+    assert(str_contains(b2.response, "400 Bad Request"))
+    let b3: HttpDispatchResult = pulse_http_dispatch(c, "POST /ingest/audit HTTP/1.1\r\nAuthorization: Bearer ptok\r\n\r\nbad|audit", "ptok")
+    assert(str_contains(b3.response, "400 Bad Request"))
+
+    // Positive: case-insensitive authorization header succeeds and WAL stays valid on reopen
+    let ok_r: HttpDispatchResult = pulse_http_dispatch(c, "POST /ingest/logs HTTP/1.1\r\nauthorization: Bearer ptok\r\n\r\nclean-log-entry", "ptok")
+    assert(str_contains(ok_r.response, "200 OK"))
+    c = ok_r.col
+    assert(pulse_verify_on_disk(c).ok)
+    let reopened: res[PulseCollector, str] = pulse_open(dir)
+    assert(reopened.is_ok())
+    assert(reopened.unwrap_or(pulse_empty(dir)).logs_ingested == 1)
+}
+
+pub fn test_pulse_fake_clock_deterministic_ingest()
+    uses [FS.Read, FS.Write, Clock]
+{
+    let dir: str = str_concat("/tmp/pulse_clk_", i64_to_str(clock_now_ns()))
+    let c: PulseCollector = pulse_open(dir).unwrap_or(pulse_empty(dir))
+    provide { FakeClock } {
+        let now: i64 = clock_now_ms()
+        assert_eq(now, 1700000000000)
+        let r: res[PulseCollector, str] = pulse_append(c, "METRIC", "cpu", "42")
+        assert(r.is_ok())
+        let raw: str = fs_read(c.wal_path).unwrap_or("")
+        assert(str_contains(raw, "1|1700000000000|METRIC|cpu|"))
+    }
+}
