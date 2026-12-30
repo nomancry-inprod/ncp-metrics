@@ -19,7 +19,12 @@ pub fn main() -> i64
     let cmd: str = args_get(1).unwrap_or("")
     let dir: str = cli_flag("--dir").unwrap_or("./pulse_data")
     let auth: str = cli_flag("--auth-token").unwrap_or("")
-    let port: i64 = parse_i64(cli_flag("--port").unwrap_or("7436"))
+    let port_res: res[ListenPort, str] = parse_listen_port(cli_flag("--port").unwrap_or("7436"))
+    let mut port: i64 = 7436
+    match port_res {
+        Ok(p) => { port = p.raw() }
+        Err(e) => { print(str_concat("error: invalid --port: ", e)) return 1 }
+    }
 
     let opened: res[PulseCollector, str] = pulse_open(dir)
     match opened {
@@ -145,4 +150,37 @@ pub fn test_pulse_reopen_replays_persisted_state() uses [FS.Read, FS.Write, Cloc
     let c2: PulseCollector = pulse_open(dir).unwrap_or(pulse_empty(dir))
     assert(c2.metrics_ingested >= 1)
     assert(pulse_verify_on_disk(c2).ok)
+}
+
+pub fn test_pulse_validated_port_boundaries() {
+    let fixed: ListenPort = ListenPort(7436)
+    assert_eq(fixed.raw(), 7436)
+    match parse_listen_port("0") {
+        Ok(p) => assert_eq(p.raw(), 0),
+        Err(_) => assert(false),
+    }
+    match parse_listen_port("65535") {
+        Ok(p) => assert_eq(p.raw(), 65535),
+        Err(_) => assert(false),
+    }
+    match parse_listen_port("-1") {
+        Ok(_) => assert(false),
+        Err(_) => assert(true),
+    }
+    match parse_listen_port("65536") {
+        Ok(_) => assert(false),
+        Err(_) => assert(true),
+    }
+    match parse_listen_port("+7436") {
+        Ok(_) => assert(false),
+        Err(_) => assert(true),
+    }
+    match parse_listen_port(" 7436") {
+        Ok(_) => assert(false),
+        Err(_) => assert(true),
+    }
+    match parse_listen_port("secret-bad-port-sentinel") {
+        Ok(_) => assert(false),
+        Err(msg) => assert(!str_contains(msg, "secret-bad-port-sentinel")),
+    }
 }

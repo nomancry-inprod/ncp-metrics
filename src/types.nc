@@ -2,6 +2,13 @@ mod types
 
 // Compile-time linear telemetry ingest batch lease: every opened batch MUST
 // be committed or aborted via `pulse_batch_commit` / `pulse_batch_abort`.
+// Compile-time Validated Type (Nomancry v4.1+) for TCP listen ports (0 = ephemeral, 1..=65535 = explicit).
+pub type ListenPort = i64 where self >= 0 && self <= 65535
+
+pub fn parse_listen_port(raw: str) -> res[ListenPort, str] {
+    return ListenPort.parse(untrusted(raw))
+}
+
 pub linear struct IngestBatchLease {
     token: str,
 }
