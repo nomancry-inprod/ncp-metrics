@@ -89,9 +89,17 @@ pub fn pulse_open(dir: str) -> res[PulseCollector, str]
     return Ok(c)
 }
 
+pub fn pulse_wal_field_ok(s: str) -> bool {
+    return !str_contains(s, "|") && !str_contains(s, "\n") && !str_contains(s, "\r")
+}
+
 pub fn pulse_append(c_in: PulseCollector, kind: str, key: str, val: str) -> res[PulseCollector, str]
     uses [FS.Write, Clock]
 {
+    if str_len(kind) == 0 || str_len(key) == 0 { return Err("empty WAL kind or key") }
+    if !pulse_wal_field_ok(kind) || !pulse_wal_field_ok(key) || !pulse_wal_field_ok(val) {
+        return Err("invalid WAL field: '|' and line breaks are not allowed")
+    }
     let line: str = pulse_encode_wal_line(c_in.seq + 1, clock_now_ms(), kind, key, val, c_in.last_hash)
     let ap: res[i64, str] = fs_append(c_in.wal_path, line)
     match ap {
@@ -137,7 +145,9 @@ pub fn pulse_ingest_audit(c_in: PulseCollector, actor: str, action: str, resourc
     return pulse_append(c_in, "AUDIT", resource, payload)
 }
 
-pub fn pulse_add_alert_rule(c_in: PulseCollector, rule: str, metric: str, op: str, threshold: i64) -> PulseCollector {
+pub fn pulse_add_alert_rule(c_in: PulseCollector, rule: str, metric: str, op: str, threshold: i64) -> PulseCollector
+    pre str_len(rule) > 0 && str_len(metric) > 0
+{
     let mut c: PulseCollector = c_in
     if c.alert_metric.get(rule).is_none() {
         if str_len(c.alert_names_nl) == 0 { c.alert_names_nl = rule }

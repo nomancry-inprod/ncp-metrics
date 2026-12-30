@@ -37,23 +37,7 @@ pub fn http_resp(status: i64, content_type: str, body: str) -> str {
 }
 
 pub fn http_extract_header(raw_req: str, header_name: str) -> str {
-    let prefix: str = str_concat(header_name, ":")
-    let plen: i64 = str_len(prefix)
-    let n: i64 = str_len(raw_req)
-    let mut pos: i64 = 0
-    while pos < n {
-        let eol: i64 = find_char(raw_req, "\n", pos)
-        let mut end: i64 = n
-        if eol >= 0 { end = eol }
-        let line: str = str_trim(str_slice(raw_req, pos, end))
-        if str_len(line) == 0 { return "" }
-        if str_len(line) >= plen && str_eq(str_slice(line, 0, plen), prefix) {
-            return str_trim(str_slice(line, plen, str_len(line)))
-        }
-        if eol < 0 { return "" }
-        pos = eol + 1
-    }
-    return ""
+    return str_trim(http_parse_header(raw_req, header_name).unwrap_or(""))
 }
 
 pub fn http_verify_bearer(raw_req: str, expected_token: str) -> bool {
@@ -162,6 +146,7 @@ pub fn pulse_serve(c_in: PulseCollector, host: str, port: i64, max_reqs: i64, ti
     let mut c: PulseCollector = c_in
     let listen_fd: i64 = tcp_listen_addr(host, port)
     if listen_fd < 0 { return Err("failed to bind TCP listener") }
+    defer tcp_close(listen_fd)
     let bound: i64 = tcp_listen_port(listen_fd)
     print(str_concat(str_concat("Pulse Telemetry v0.2.0 listening on http://", host), str_concat(":", i64_to_str(bound))))
     let mut served: i64 = 0
@@ -169,6 +154,7 @@ pub fn pulse_serve(c_in: PulseCollector, host: str, port: i64, max_reqs: i64, ti
     while running {
         let cli_fd: i64 = tcp_accept_timeout(listen_fd, timeout_ms)
         if cli_fd >= 0 {
+            defer tcp_close(cli_fd)
             let _rc: i64 = http_set_sock_timeouts(cli_fd, timeout_ms, timeout_ms)
             let raw_req: str = reactor_recv_nb(cli_fd, 65536)
             if str_len(raw_req) > 0 {
@@ -177,10 +163,8 @@ pub fn pulse_serve(c_in: PulseCollector, host: str, port: i64, max_reqs: i64, ti
                 let _wr: res[i64, str] = tcp_write_all_timeout(cli_fd, disp.response, timeout_ms)
                 served = served + 1
             }
-            tcp_close(cli_fd)
         }
         if max_reqs > 0 && served >= max_reqs { running = false }
     }
-    tcp_close(listen_fd)
     return Ok(served)
 }

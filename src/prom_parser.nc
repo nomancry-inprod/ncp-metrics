@@ -26,7 +26,9 @@ pub fn parse_prom_line(raw: str) -> PromSample {
     return PromSample { valid: true, name: name, value: parse_i64(val_str) }
 }
 
-pub fn eval_threshold(val: i64, op: str, threshold: i64) -> bool {
+pub fn eval_threshold(val: i64, op: str, threshold: i64) -> bool
+    pre str_eq(op, ">") || str_eq(op, ">=") || str_eq(op, "<") || str_eq(op, "==")
+{
     if str_eq(op, ">") { return val > threshold }
     if str_eq(op, ">=") { return val >= threshold }
     if str_eq(op, "<") { return val < threshold }
