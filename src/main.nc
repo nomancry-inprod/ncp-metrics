@@ -92,3 +92,57 @@ pub fn test_pulse_nc_reflex_anomaly_and_drift() uses [FS.Read, FS.Write, Clock] 
     assert(str_contains(r_spike.response, "\"anomaly\":true"))
     assert(str_contains(r_spike.response, "\"cusum_alarm\":true"))
 }
+
+pub fn test_pulse_auth_rejects_missing_or_wrong_token() uses [FS.Read, FS.Write, Clock] {
+    let dir: str = str_concat("/tmp/pulse_auth_", i64_to_str(clock_now_ns()))
+    let c: PulseCollector = pulse_open(dir).unwrap_or(pulse_empty(dir))
+    let r_no_tok: HttpDispatchResult = pulse_http_dispatch(c, "POST /ingest/metrics HTTP/1.1\r\n\r\ncpu_load 1\n", "secret123")
+    assert(str_contains(r_no_tok.response, "401"))
+    let r_bad_tok: HttpDispatchResult = pulse_http_dispatch(c, "POST /reflex/analyze HTTP/1.1\r\nAuthorization: Bearer wrong\r\n\r\n10\n11\n", "secret123")
+    assert(str_contains(r_bad_tok.response, "401"))
+    let r_health: HttpDispatchResult = pulse_http_dispatch(c, "GET /health HTTP/1.1\r\n\r\n", "secret123")
+    assert(str_contains(r_health.response, "200 OK"))
+}
+
+pub fn test_pulse_audit_ingest_and_verify_endpoint() uses [FS.Read, FS.Write, Clock] {
+    let dir: str = str_concat("/tmp/pulse_audit_", i64_to_str(clock_now_ns()))
+    let mut c: PulseCollector = pulse_open(dir).unwrap_or(pulse_empty(dir))
+    let r1: HttpDispatchResult = pulse_http_dispatch(c, "POST /ingest/audit HTTP/1.1\r\nAuthorization: Bearer tok\r\n\r\nactor=admin action=rotate_key", "tok")
+    c = r1.col
+    assert(str_contains(r1.response, "200 OK"))
+    assert(c.audits_ingested == 1)
+    let r_ver: HttpDispatchResult = pulse_http_dispatch(c, "GET /verify HTTP/1.1\r\nAuthorization: Bearer tok\r\n\r\n", "tok")
+    assert(str_contains(r_ver.response, "200 OK"))
+    assert(str_contains(r_ver.response, "\"ok\":true"))
+}
+
+pub fn test_pulse_tampered_wal_fails_verify() uses [FS.Read, FS.Write, Clock] {
+    let dir: str = str_concat("/tmp/pulse_tamper_", i64_to_str(clock_now_ns()))
+    let mut c: PulseCollector = pulse_open(dir).unwrap_or(pulse_empty(dir))
+    let r1: HttpDispatchResult = pulse_http_dispatch(c, "POST /ingest/audit HTTP/1.1\r\nAuthorization: Bearer tok\r\n\r\nlegit_event", "tok")
+    c = r1.col
+    assert(pulse_verify_on_disk(c).ok)
+    let wal_path: str = c.wal_path
+    let raw: str = fs_read(wal_path).unwrap_or("")
+    let tampered: str = str_replace(raw, "legit_event", "evil_event!")
+    let _w = fs_write(wal_path, tampered)
+    assert(!pulse_verify_on_disk(c).ok)
+}
+
+pub fn test_pulse_unknown_route_returns_404() uses [FS.Read, FS.Write, Clock] {
+    let dir: str = str_concat("/tmp/pulse_404_", i64_to_str(clock_now_ns()))
+    let c: PulseCollector = pulse_open(dir).unwrap_or(pulse_empty(dir))
+    let r: HttpDispatchResult = pulse_http_dispatch(c, "GET /does-not-exist HTTP/1.1\r\nAuthorization: Bearer tok\r\n\r\n", "tok")
+    assert(str_contains(r.response, "404"))
+}
+
+pub fn test_pulse_reopen_replays_persisted_state() uses [FS.Read, FS.Write, Clock] {
+    let dir: str = str_concat("/tmp/pulse_reopen_", i64_to_str(clock_now_ns()))
+    let mut c1: PulseCollector = pulse_open(dir).unwrap_or(pulse_empty(dir))
+    let r1: HttpDispatchResult = pulse_http_dispatch(c1, "POST /ingest/metrics HTTP/1.1\r\nAuthorization: Bearer tok\r\n\r\nreq_total 7\n", "tok")
+    c1 = r1.col
+    assert(c1.metrics_ingested == 1)
+    let c2: PulseCollector = pulse_open(dir).unwrap_or(pulse_empty(dir))
+    assert(c2.metrics_ingested >= 1)
+    assert(pulse_verify_on_disk(c2).ok)
+}
