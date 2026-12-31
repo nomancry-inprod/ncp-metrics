@@ -23,4 +23,4 @@ Retain an **append-only, tamper-evident audit WAL** (no destructive `/compact`).
 
 - **Positive:** Tamper-evident alert audit trail, hardened ingestion boundary, and deterministic `provide { FakeClock }` alert tests.
 - **Negative / Trade-offs:** Long-term metric retention requires external archival or log-shipping rotation.
-- **Follow-up / Verification:** Verified on `nc v0.0.41` via `nc check`, `nc test`, and `nc build --release`.
+- **Follow-up / Verification:** Verified on `nc v0.0.44` via `nc check`, `nc test`, and `nc build --release`.
